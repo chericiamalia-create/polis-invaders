@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Polis Invaders: Sparta e Atene</title>
+    <!-- Font allegro e ben leggibile per bambini -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Tone.js per la musica dolce stile lira greca e gli effetti sonori -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        :root {
+            --sky-top: #1e3c72;
+            --sky-mid: #2a5298;
+            --sky-bot: #4facfe;
+            --gold: #FFD700;
+            --gold-dark: #D4AF37;
+            --terracotta: #E06D53;
+            --marble: #F8F9FA;
+            --sparta-red: #D63031;
+            --athens-blue: #0984E3;
+            --success: #00B894;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(180deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            color: var(--marble);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        /* Contenitore principale del gioco */
+        #game-wrapper {
+            width: 100%;
+            max-width: 900px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 4px solid var(--gold);
+            border-radius: 24px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(255, 215, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Barra superiore con informazioni (Vite, Livello, Punti, Audio) */
+        #top-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: linear-gradient(90deg, #1a2a6c, #b21f1f, #fdbb2d);
+            border-bottom: 3px solid var(--gold);
+            font-family: 'Fredoka', sans-serif;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .hud-badge {
+            background: rgba(0, 0, 0, 0.45);
+            padding: 6px 14px;
+            border-radius: 50px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        }
+
+        #lives-container {
+            display: flex;
+            gap: 4px;
+            font-size: 1.2rem;
+        }
+
+        .life-heart {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+        .life-lost {
+            opacity: 0.25;
+            transform: scale(0.8);
+            filter: grayscale(100%);
+        }
+
+        /* Riquadro della Domanda */
+        #question-banner {
+            background: var(--marble);
+            color: #2d3436;
+            padding: 14px 20px;
+            text-align: center;
+            border-bottom: 4px solid var(--terracotta);
+            position: relative;
+            min-height: 85px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        #question-tag {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            background: var(--terracotta);
+            color: white;
+            padding: 2px 12px;
+            border-radius: 12px;
+            margin-bottom: 6px;
+            font-weight: 700;
+        }
+
+        #question-text {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(1.05rem, 2.5vw, 1.35rem);
+            font-weight: 600;
+            line-height: 1.3;
+            color: #1e272e;
+        }
+
+        /* Area Canvas */
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 440px;
+            background: linear-gradient(180deg, #141E30 0%, #243B55 70%, #3a6073 100%);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Messaggio di feedback fluttuante sul canvas */
+        #feedback-toast {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            padding: 16px 28px;
+            border-radius: 20px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.4rem;
+            font-weight: 700;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 15;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            max-width: 85%;
+        }
+
+        #feedback-toast.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .toast-correct {
+            background: var(--success);
+            color: white;
+            border: 4px solid #ffffff;
+        }
+
+        .toast-wrong {
+            background: var(--sparta-red);
+            color: white;
+            border: 4px solid #ffeaa7;
+        }
+
+        /* Controlli esterni al canvas (Bottom Bar) */
+        #controls-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: #192a56;
+            border-top: 3px solid var(--gold);
+            gap: 12px;
+        }
+
+        .btn-arcade {
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            font-size: 1.1rem;
+            padding: 12px 22px;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            color: white;
+            background: linear-gradient(180deg, #f39c12 0%, #d35400 100%);
+            box-shadow: 0 5px 0 #a04000, 0 8px 15px rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            touch-action: manipulation;
+        }
+
+        .btn-arcade:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #a04000, 0 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .btn-fire {
+            background: linear-gradient(180deg, #00b894 0%, #00896f 100%);
+            box-shadow: 0 5px 0 #005a49, 0 8px 15px rgba(0,0,0,0.3);
+            flex-grow: 1;
+            max-width: 240px;
+            font-size: 1.2rem;
+        }
+        .btn-fire:active {
+            box-shadow: 0 1px 0 #005a49;
+        }
+
+        .btn-music {
+            background: linear-gradient(180deg, #6c5ce7 0%, #4834d4 100%);
+            box-shadow: 0 4px 0 #30336b;
+            padding: 8px 14px;
+            font-size: 0.95rem;
+        }
+        .btn-music:active {
+            box-shadow: 0 1px 0 #30336b;
+        }
+
+        /* Schermate Overlay (Inizio, Cambio Livello, Vittoria, Game Over) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 25, 45, 0.94);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 25px;
+            text-align: center;
+            z-index: 30;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .title-greek {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(2rem, 5vw, 3.2rem);
+            font-weight: 700;
+            color: var(--gold);
+            text-shadow: 0 4px 0 #b33939, 0 8px 20px rgba(0,0,0,0.6);
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        .subtitle-greek {
+            font-size: 1.15rem;
+            color: #dfe6e9;
+            max-width: 620px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .rules-box {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid var(--gold);
+            border-radius: 18px;
+            padding: 15px 22px;
+            margin-bottom: 22px;
+            text-align: left;
+            max-width: 580px;
+            width: 100%;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        .rules-box li {
+            margin-bottom: 6px;
+            list-style: none;
+        }
+
+        .btn-start {
+            font-size: 1.35rem;
+            padding: 16px 38px;
+            border-radius: 50px;
+            background: linear-gradient(180deg, #ffdd59 0%, #ffa801 100%);
+            color: #1e272e;
+            box-shadow: 0 6px 0 #cc8e35, 0 12px 25px rgba(255, 168, 1, 0.4);
+        }
+        .btn-start:active {
+            box-shadow: 0 2px 0 #cc8e35;
+        }
+
+        /* Responsive per schermi piccoli */
+        @media (max-width: 600px) {
+            #canvas-container {
+                height: 380px;
+            }
+            #top-hud {
+                padding: 8px 12px;
+                justify-content: center;
+            }
+            .hud-badge {
+                font-size: 0.9rem;
+                padding: 4px 10px;
+            }
+            #controls-bar {
+                padding: 10px;
+            }
+            .btn-arcade {
+                padding: 12px 16px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- HUD Superiore -->
+    <div id="top-hud">
+        <div class="hud-badge">
+            <span>🏛️ Livello:</span>
+            <span id="hud-level">1 / 3</span>
+        </div>
+        <div class="hud-badge">
+            <span>📜 Domanda:</span>
+            <span id="hud-qnum">1 / 5</span>
+        </div>
+        <div class="hud-badge" title="Le tue 5 vite">
+            <div id="lives-container">
+                <span class="life-heart">❤️</span>
+                <span class="life-heart">❤️</span>
+                <span class="life-heart">❤️</span>
+                <span class="life-heart">❤️</span>
+                <span class="life-heart">❤️</span>
+            </div>
+        </div>
+        <div class="hud-badge">
+            <span>🏆 Punti:</span>
+            <span id="hud-score">0</span>
+        </div>
+        <button id="btn-toggle-music" class="btn-arcade btn-music" title="Attiva/Disattiva Musica">
+            🎵 Musica: ON
+        </button>
+    </div>
+
+    <!-- Banner Domanda -->
+    <div id="question-banner">
+        <div id="question-tag">Missione Storica</div>
+        <div id="question-text">Preparati a difendere la Grecia!</div>
+    </div>
+
+    <!-- Area di Gioco Canvas -->
+    <div id="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="feedback-toast">Ottimo lavoro!</div>
+
+        <!-- Schermata Iniziale -->
+        <div id="start-screen" class="overlay-screen">
+            <div class="title-greek">🏛️ POLIS INVADERS 🏛️</div>
+            <p class="subtitle-greek">
+                Benvenuto giovane storico! Le pergamene della conoscenza stanno scendendo dal cielo dell'Antica Grecia.
+                Pilota la tua <strong>Trireme Ateniese</strong> e colpisci solo la risposta corretta!
+            </p>
+            <ul class="rules-box">
+                <li>🎯 <strong>Obiettivo:</strong> Leggi la domanda in alto e spara allo scudo con la risposta esatta.</li>
+                <li>🚀 <strong>Comandi:</strong> Usa le <strong>Frecce ◀ ▶</strong> della tastiera (o i pulsanti qui sotto) per muoverti e <strong>SPAZIO</strong> per lanciare la freccia dorata.</li>
+                <li>❤️ <strong>5 Vite:</strong> Attenzione! Se colpisci una risposta sbagliata o lasci scendere troppo le pergamene, perdi una vita.</li>
+                <li>🏆 <strong>3 Livelli:</strong> 5 domande per livello su <strong>Sparta</strong> e <strong>Atene</strong>!</li>
+            </ul>
+            <button id="btn-play" class="btn-arcade btn-start">⚔️ INIZIA L'AVVENTURA!</button>
+        </div>
+
+        <!-- Schermata Passaggio Livello -->
+        <div id="level-screen" class="overlay-screen hidden">
+            <div class="title-greek" id="level-title">🌟 LIVELLO COMPLETATO! 🌟</div>
+            <p class="subtitle-greek" id="level-desc">
+                Hai dimostrato una grande conoscenza delle polis greche! Preparati alla prossima sfida.
+            </p>
+            <button id="btn-next-level" class="btn-arcade btn-start">PROSSIMO LIVELLO ➡️</button>
+        </div>
+
+        <!-- Schermata Fine Gioco (Vittoria o Sconfitta) -->
+        <div id="end-screen" class="overlay-screen hidden">
+            <div class="title-greek" id="end-title">🏆 CAMPIONE DELLA GRECIA! 🏆</div>
+            <p class="subtitle-greek" id="end-desc">
+                Hai completato tutte le sfide su Sparta e Atene!
+            </p>
+            <div class="hud-badge" style="font-size: 1.4rem; margin-bottom: 24px; padding: 12px 24px;">
+                <span>Punteggio Finale:</span>
+                <span id="final-score" style="color: var(--gold);">0</span>
+            </div>
+            <button id="btn-restart" class="btn-arcade btn-start">🔄 GIOCA ANCORA</button>
+        </div>
+    </div>
+
+    <!-- Pulsanti di controllo esterni al Canvas -->
+    <div id="controls-bar">
+        <button id="btn-left" class="btn-arcade" aria-label="Sposta a sinistra">◀ SINISTRA</button>
+        <button id="btn-shoot" class="btn-arcade btn-fire" aria-label="Spara">🏹 LANCIA FRECCIA</button>
+        <button id="btn-right" class="btn-arcade" aria-label="Sposta a destra">DESTRA ▶</button>
+    </div>
+</div>
+
+<script>
+/**
+ * DATABASE DOMANDE (Estratte fedelmente dalle pagine del libro su Atene e Sparta)
+ * 3 Livelli di progressione, 5 domande per ciascun livello (15 domande totali).
+ */
+const LEVELS_DATA = [
+    // LIVELLO 1: Geografia, Origini e Prime Caratteristiche
+    {
+        levelName: "Livello 1: Le Origini e il Territorio",
+        speedMultiplier: 1.0,
+        questions: [
+            {
+                q: "In quale regione della Grecia sorgeva la polis di Atene?",
+                options: ["Nell'Attica", "In Laconia", "In Messenia"],
+                correct: 0,
+                hint: "Atene si trovava nell'Attica, vicino al porto del Pireo!"
+            },
+            {
+                q: "Chi fondò la città di Sparta nella regione della Laconia?",
+                options: ["Gli Achei", "I Dori", "I Cretesi"],
+                correct: 1,
+                hint: "Nel X secolo a.C. un gruppo di Dori fondò Sparta!"
+            },
+            {
+                q: "Come si chiamava il grande porto naturale che favorì i commerci di Atene?",
+                options: ["Eurota", "Taigeto", "Il Pireo"],
+                correct: 2,
+                hint: "Il Pireo era il grande porto naturale di Atene!"
+            },
+            {
+                q: "Quale regione ricca di terre coltivabili conquistarono gli Spartani?",
+                options: ["La Messenia", "L'Attica", "L'Eubea"],
+                correct: 0,
+                hint: "Dopo lunghe guerre, gli Spartani conquistarono la Messenia!"
+            },
+            {
+                q: "Che cosa significa la parola greca 'democrazia', nata ad Atene?",
+                options: ["Governo dei nobili", "Governo del popolo", "Governo di due re"],
+                correct: 1,
+                hint: "Deriva da 'dèmos' (popolo) e 'kràtos' (governo)!"
+            }
+        ]
+    },
+    // LIVELLO 2: La Società di Sparta e Atene
+    {
+        levelName: "Livello 2: La Società nelle due Polis",
+        speedMultiplier: 1.25,
+        questions: [
+            {
+                q: "A Sparta, chi erano gli unici a possedere terre e diritti politici?",
+                options: ["Gli iloti", "I perieci", "Gli spartiati"],
+                correct: 2,
+                hint: "Gli spartiati discendevano dai Dori ed erano al vertice!"
+            },
+            {
+                q: "Chi erano gli 'iloti' nella società spartana?",
+                options: ["Schiavi che lavoravano le terre", "Commercianti e artigiani", "I comandanti dell'esercito"],
+                correct: 0,
+                hint: "Gli iloti erano gli schiavi privi di diritti!"
+            },
+            {
+                q: "Quale compito avevano i 'perieci' a Sparta?",
+                options: ["Governavano la città", "Artigiani, commercianti e soldati", "Educavano i bambini"],
+                correct: 1,
+                hint: "I perieci erano artigiani e commercianti, obbligati a combattere in guerra!"
+            },
+            {
+                q: "Quale libertà avevano le donne spartane rispetto alle altre donne greche?",
+                options: ["Votavano nell'apella", "Potevano possedere terre", "Diventavano regine"],
+                correct: 1,
+                hint: "Potevano possedere terre, fare sport ed erano capofamiglia!"
+            },
+            {
+                q: "Chi poteva votare ad Atene dopo le riforme di Solone e Clistene?",
+                options: ["Tutti gli abitanti", "Uomini ateniesi dai 20 anni", "Solo i nobili più ricchi"],
+                correct: 1,
+                hint: "Serviva essere uomini di almeno 20 anni, figli di Ateniesi!"
+            }
+        ]
+    },
+    // LIVELLO 3: Il Governo, le Leggi e l'Educazione
+    {
+        levelName: "Livello 3: Governo ed Educazione",
+        speedMultiplier: 1.5,
+        questions: [
+            {
+                q: "Che tipo di governo aveva la città di Sparta?",
+                options: ["Una democrazia", "Un'oligarchia", "Una monarchia assoluta"],
+                correct: 1,
+                hint: "A Sparta c'era un'oligarchia, cioè il governo di pochi!"
+            },
+            {
+                q: "Come si chiamava il consiglio di 28 anziani che stabiliva le leggi a Sparta?",
+                options: ["La gherusia", "La bulè", "L'ecclèsia"],
+                correct: 0,
+                hint: "La gherusia era formata da 28 anziani con almeno 60 anni!"
+            },
+            {
+                q: "Ad Atene, qual era l'assemblea popolare a cui partecipavano tutti i cittadini?",
+                options: ["L'apella", "L'ecclèsia", "Gli èfori"],
+                correct: 1,
+                hint: "Nell'ecclèsia tutti avevano libertà di parola e votavano le leggi!"
+            },
+            {
+                q: "Cos'era l'ostracismo nella democrazia ateniese?",
+                options: ["Una festa religiosa", "Esilio di 10 anni per chi era pericoloso", "La scuola militare"],
+                correct: 1,
+                hint: "Si scriveva il nome su un coccio (òstrakon) per allontanarlo 10 anni!"
+            },
+            {
+                q: "Come si chiamava la rigida educazione militare dei bambini spartani dai 7 anni?",
+                options: ["Efebìa", "Agoghé", "Bulè"],
+                correct: 1,
+                hint: "L'agoghé preparava i bambini spartani a diventare opliti!"
+            }
+        ]
+    }
+];
+
+/**
+ * MOTORE AUDIO DOLCE E RILASSANTE (Tone.js)
+ * Genera una melodia stile lira/arpa greca con suoni caldi (triangolo/sinusoide)
+ * priva di suoni metallici, ideale per favorire la concentrazione.
+ */
+class GreekLyreAudio {
+    constructor() {
+        this.isPlaying = false;
+        this.isMuted = false;
+        this.initialized = false;
+        this.loopId = null;
+    }
+
+    async init() {
+        if (this.initialized) return;
+        await Tone.start();
+
+        // Sintetizzatore morbido simile a un'arpa / lira antica
+        this.synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: {
+                type: "sine" // Onda pura e dolce, zero suoni metallici
+            },
+            envelope: {
+                attack: 0.08,
+                decay: 0.4,
+                sustain: 0.2,
+                release: 1.2
+            },
+            volume: -14
+        }).toDestination();
+
+        // Riverbero leggero per dare l'effetto di un tempio antico aperto
+        const reverb = new Tone.Reverb({
+            decay: 2.5,
+            wet: 0.3
+        }).toDestination();
+        this.synth.connect(reverb);
+
+        // Effetti sonori delicati
+        this.sfxSynth = new Tone.Synth({
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 },
+            volume: -12
+        }).toDestination();
+
+        // Scala pentatonica / dorica rilassante
+        const melodyNotes = [
+            "D4", "F4", "A4", "G4", "F4", "E4", "D4", "A3",
+            "C4", "E4", "G4", "A4", "G4", "F4", "E4", "D4"
+        ];
+        let step = 0;
+
+        this.loopId = new Tone.Loop((time) => {
+            if (!this.isMuted && this.isPlaying) {
+                const note = melodyNotes[step % melodyNotes.length];
+                this.synth.triggerAttackRelease(note, "4n", time);
+                // Aggiunge una nota bassa di accompagnamento ogni 4 battute
+                if (step % 4 === 0) {
+                    this.synth.triggerAttackRelease("D3", "2n", time);
+                }
+                step++;
+            }
+        }, "4n");
+
+        Tone.Transport.bpm.value = 78; // Ritmo calmo per la concentrazione
+        this.initialized = true;
+    }
+
+    startMusic() {
+        if (!this.initialized) return;
+        this.isPlaying = true;
+        if (Tone.Transport.state !== "started") {
+            Tone.Transport.start();
+        }
+        this.loopId.start(0);
+    }
+
+    toggleMute() {
+        this.isMuted = !this.isMuted;
+        return !this.isMuted;
+    }
+
+    playShoot() {
+        if (this.isMuted || !this.initialized) return;
+        this.sfxSynth.triggerAttackRelease("G5", "16n");
+    }
+
+    playCorrect() {
+        if (this.isMuted || !this.initialized) return;
+        const now = Tone.now();
+        this.sfxSynth.triggerAttackRelease("D5", "16n", now);
+        this.sfxSynth.triggerAttackRelease("F#5", "16n", now + 0.09);
+        this.sfxSynth.triggerAttackRelease("A5", "8n", now + 0.18);
+    }
+
+    playWrong() {
+        if (this.isMuted || !this.initialized) return;
+        const now = Tone.now();
+        this.sfxSynth.triggerAttackRelease("E3", "8n", now);
+        this.sfxSynth.triggerAttackRelease("D3", "4n", now + 0.14);
+    }
+}
+
+/**
+ * MOTORE DI GIOCO PRINCIPALE
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const container = document.getElementById('canvas-container');
+const audio = new GreekLyreAudio();
+
+// Stato del Gioco
+let gameState = {
+    status: 'START', // START, PLAYING, TRANSITION, LEVEL_UP, END
+    levelIndex: 0,
+    questionIndex: 0,
+    lives: 5,
+    score: 0,
+    bullets: [],
+    invaders: [],
+    particles: [],
+    clouds: [],
+    invaderDir: 1,
+    invaderSpeed: 0.7,
+    keys: { left: false, right: false },
+    lastShotTime: 0
+};
+
+// Giocatore (Nave Trireme Greca)
+const player = {
+    x: 0,
+    y: 0,
+    width: 74,
+    height: 48,
+    speed: 6.5
+};
+
+// Adattamento responsivo del Canvas
+function resizeCanvas() {
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+    player.y = canvas.height - player.height - 16;
+    if (player.x === 0 || player.x > canvas.width - player.width) {
+        player.x = canvas.width / 2 - player.width / 2;
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+
+// Creazione nuvole decorative sullo sfondo
+function initClouds() {
+    gameState.clouds = [];
+    for (let i = 0; i < 6; i++) {
+        gameState.clouds.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * (canvas.height * 0.5),
+            size: 30 + Math.random() * 40,
+            speed: 0.15 + Math.random() * 0.25
+        });
+    }
+}
+
+// Aggiornamento interfaccia grafica (HUD)
+function updateHUD() {
+    document.getElementById('hud-level').textContent = `${gameState.levelIndex + 1} / ${LEVELS_DATA.length}`;
+    document.getElementById('hud-qnum').textContent = `${gameState.questionIndex + 1} / 5`;
+    document.getElementById('hud-score').textContent = gameState.score;
+
+    const hearts = document.querySelectorAll('.life-heart');
+    hearts.forEach((h, idx) => {
+        if (idx < gameState.lives) {
+            h.classList.remove('life-lost');
+        } else {
+            h.classList.add('life-lost');
+        }
+    });
+}
+
+// Mostra toast di feedback
+function showFeedback(text, isCorrect) {
+    const toast = document.getElementById('feedback-toast');
+    toast.textContent = text;
+    toast.className = isCorrect ? 'toast-correct show' : 'toast-wrong show';
+    setTimeout(() => {
+        toast.classList.remove('show');
+    }, 1600);
+}
+
+// Carica una domanda e genera le 3 navicelle-scudo con le risposte
+function loadQuestion() {
+    const currentLevel = LEVELS_DATA[gameState.levelIndex];
+    const currentQ = currentLevel.questions[gameState.questionIndex];
+
+    document.getElementById('question-tag').textContent = currentLevel.levelName;
+    document.getElementById('question-text').textContent = currentQ.q;
+    updateHUD();
+
+    gameState.bullets = [];
+    gameState.invaders = [];
+    gameState.invaderDir = 1;
+    // Velocità calibrata per bambini di 9-10 anni affinché abbiano tempo di leggere con calma
+    gameState.invaderSpeed = (canvas.width / 850) * 0.75 * currentLevel.speedMultiplier;
+
+    const numOptions = currentQ.options.length;
+    const cardWidth = Math.min(230, (canvas.width - 60) / numOptions);
+    const cardHeight = 76;
+    const totalWidth = numOptions * cardWidth + (numOptions - 1) * 20;
+    const startX = (canvas.width - totalWidth) / 2;
+
+    const themes = [
+        { bg: '#c0392b', border: '#f1c40f', emblem: '🛡️' }, // Stile Sparta
+        { bg: '#2980b9', border: '#f1c40f', emblem: '🦉' }, // Stile Atene
+        { bg: '#8e44ad', border: '#f1c40f', emblem: '🏛️' }  // Stile Polis
+    ];
+
+    currentQ.options.forEach((optText, idx) => {
+        gameState.invaders.push({
+            x: startX + idx * (cardWidth + 20),
+            y: 22,
+            width: cardWidth,
+            height: cardHeight,
+            text: optText,
+            isCorrect: idx === currentQ.correct,
+            theme: themes[idx % themes.length],
+            bobOffset: idx * 1.5
+        });
+    });
+
+    gameState.status = 'PLAYING';
+}
+
+// Spara una freccia dorata
+function shootBullet() {
+    if (gameState.status !== 'PLAYING') return;
+    const now = Date.now();
+    if (now - gameState.lastShotTime < 350) return; // Evita spam eccessivo
+
+    gameState.lastShotTime = now;
+    audio.playShoot();
+
+    gameState.bullets.push({
+        x: player.x + player.width / 2,
+        y: player.y,
+        width: 8,
+        height: 22,
+        speed: 9
+    });
+}
+
+// Crea particelle di esplosione colorate
+function spawnParticles(x, y, color) {
+    for (let i = 0; i < 22; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.5 + Math.random() * 4.5;
+        gameState.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            radius: 3 + Math.random() * 4,
+            color,
+            alpha: 1
+        });
+    }
+}
+
+// Gestione risposta esatta o errata
+function handleHit(invader) {
+    if (gameState.status !== 'PLAYING') return;
+    gameState.status = 'TRANSITION';
+
+    const currentQ = LEVELS_DATA[gameState.levelIndex].questions[gameState.questionIndex];
+
+    if (invader.isCorrect) {
+        audio.playCorrect();
+        gameState.score += 100 * (gameState.levelIndex + 1);
+        spawnParticles(invader.x + invader.width / 2, invader.y + invader.height / 2, '#FFD700');
+        showFeedback(`✅ Esatto! +${100 * (gameState.levelIndex + 1)} punti`, true);
+        updateHUD();
+
+        setTimeout(() => {
+            advanceProgress();
+        }, 1500);
+    } else {
+        audio.playWrong();
+        gameState.lives--;
+        spawnParticles(invader.x + invader.width / 2, invader.y + invader.height / 2, '#ff4757');
+        showFeedback(`❌ Ops! ${currentQ.hint}`, false);
+        updateHUD();
+
+        setTimeout(() => {
+            if (gameState.lives <= 0) {
+                endGame(false);
+            } else {
+                // Ripropone la stessa domanda per permettere al bambino di imparare dall'errore
+                loadQuestion();
+            }
+        }, 2100);
+    }
+}
+
+// Avanza alla domanda successiva o al livello successivo
+function advanceProgress() {
+    gameState.questionIndex++;
+    if (gameState.questionIndex >= 5) {
+        // Fine del livello
+        gameState.levelIndex++;
+        if (gameState.levelIndex >= LEVELS_DATA.length) {
+            endGame(true);
+        } else {
+            gameState.status = 'LEVEL_UP';
+            document.getElementById('level-title').textContent = `🌟 LIVELLO ${gameState.levelIndex} SUPERATO! 🌟`;
+            document.getElementById('level-desc').textContent = `Fantastico! Ora ti aspetta il ${LEVELS_DATA[gameState.levelIndex].levelName}. Le pergamene scenderanno un po' più veloci!`;
+            document.getElementById('level-screen').classList.remove('hidden');
+        }
+    } else {
+        loadQuestion();
+    }
+}
+
+// Schermata Finale
+function endGame(isVictory) {
+    gameState.status = 'END';
+    const endScreen = document.getElementById('end-screen');
+    const endTitle = document.getElementById('end-title');
+    const endDesc = document.getElementById('end-desc');
+
+    document.getElementById('final-score').textContent = gameState.score;
+
+    if (isVictory) {
+        endTitle.textContent = "🏆 GRANDE STORICO DELLA GRECIA! 🏆";
+        endDesc.textContent = "Complimenti! Hai superato tutti e 3 i livelli dimostrando di conoscere benissimo Sparta e Atene!";
+    } else {
+        endTitle.textContent = "🏛️ MISSIONE INTERROTTA 🏛️";
+        endDesc.textContent = "Hai esaurito le 5 vite! Rileggi bene gli indizi e riprova: diventerai un campione!";
+    }
+    endScreen.classList.remove('hidden');
+}
+
+/**
+ * AGGIORNAMENTO FISICA E LOGICA
+ */
+function update() {
+    // Nuvole decorative
+    gameState.clouds.forEach(c => {
+        c.x += c.speed;
+        if (c.x - c.size > canvas.width) c.x = -c.size;
+    });
+
+    // Particelle
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.025;
+        if (p.alpha <= 0) gameState.particles.splice(i, 1);
+    }
+
+    if (gameState.status !== 'PLAYING') return;
+
+    // Movimento Nave Giocatore
+    if (gameState.keys.left) player.x -= player.speed;
+    if (gameState.keys.right) player.x += player.speed;
+    player.x = Math.max(10, Math.min(canvas.width - player.width - 10, player.x));
+
+    // Movimento Proiettili
+    for (let i = gameState.bullets.length - 1; i >= 0; i--) {
+        const b = gameState.bullets[i];
+        b.y -= b.speed;
+
+        // Controllo collisione con gli scudi-risposta
+        let hit = false;
+        for (let j = 0; j < gameState.invaders.length; j++) {
+            const inv = gameState.invaders[j];
+            if (
+                b.x > inv.x &&
+                b.x < inv.x + inv.width &&
+                b.y > inv.y &&
+                b.y < inv.y + inv.height
+            ) {
+                hit = true;
+                gameState.bullets.splice(i, 1);
+                handleHit(inv);
+                break;
+            }
+        }
+        if (!hit && b.y < 0) {
+            gameState.bullets.splice(i, 1);
+        }
+    }
+
+    // Movimento Invasori (stile Space Invaders)
+    let hitEdge = false;
+    gameState.invaders.forEach(inv => {
+        inv.x += gameState.invaderSpeed * gameState.invaderDir;
+        if (inv.x + inv.width >= canvas.width - 12 || inv.x <= 12) {
+            hitEdge = true;
+        }
+    });
+
+    if (hitEdge) {
+        gameState.invaderDir *= -1;
+        gameState.invaders.forEach(inv => {
+            inv.y += 22; // Scendono gradualmente
+        });
+    }
+
+    // Controllo se gli invasori raggiungono la nave
+    for (let inv of gameState.invaders) {
+        if (inv.y + inv.height >= player.y - 5) {
+            gameState.status = 'TRANSITION';
+            audio.playWrong();
+            gameState.lives--;
+            showFeedback("⏳ Tempo scaduto! Le pergamene sono arrivate troppo in basso!", false);
+            updateHUD();
+            setTimeout(() => {
+                if (gameState.lives <= 0) {
+                    endGame(false);
+                } else {
+                    loadQuestion();
+                }
+            }, 1800);
+            break;
+        }
+    }
+}
+
+/**
+ * DISEGNO GRAFICO SUL CANVAS
+ */
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Nuvole soffuse e colonne greche sullo sfondo
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    gameState.clouds.forEach(c => {
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.size, 0, Math.PI * 2);
+        ctx.arc(c.x + c.size * 0.7, c.y + 5, c.size * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Mare Egeo stilizzato in basso
+    ctx.fillStyle = "rgba(9, 132, 227, 0.35)";
+    ctx.fillRect(0, canvas.height - 22, canvas.width, 22);
+
+    // 2. Disegno della Nave Trireme Greca (Giocatore)
+    drawGreekShip(player.x, player.y, player.width, player.height);
+
+    // 3. Disegno Frecce Dorate
+    gameState.bullets.forEach(b => {
+        ctx.save();
+        ctx.fillStyle = "#FFD700";
+        ctx.shadowColor = "#FFA502";
+        ctx.shadowBlur = 10;
+        // Asta della freccia
+        ctx.fillRect(b.x - 2, b.y, 4, b.height);
+        // Punta triangolare
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y - 8);
+        ctx.lineTo(b.x - 7, b.y + 4);
+        ctx.lineTo(b.x + 7, b.y + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // 4. Disegno Invasori (Scudi / Pergamene con le Risposte)
+    const time = Date.now() * 0.004;
+    gameState.invaders.forEach(inv => {
+        const bobY = Math.sin(time + inv.bobOffset) * 3;
+        drawInvaderCard(inv, inv.x, inv.y + bobY);
+    });
+
+    // 5. Particelle
+    gameState.particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+}
+
+// Disegna la nave Trireme del giocatore
+function drawGreekShip(x, y, w, h) {
+    ctx.save();
+    // Scafo in legno
+    ctx.fillStyle = "#d35400";
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.65);
+    ctx.lineTo(x + w, y + h * 0.65);
+    ctx.lineTo(x + w * 0.85, y + h);
+    ctx.lineTo(x + w * 0.15, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#f1c40f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Vela bianca con bordo greco azzurro
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.5, y + 4);
+    ctx.quadraticCurveTo(x + w * 0.85, y + h * 0.35, x + w * 0.75, y + h * 0.6);
+    ctx.lineTo(x + w * 0.25, y + h * 0.6);
+    ctx.quadraticCurveTo(x + w * 0.15, y + h * 0.35, x + w * 0.5, y + 4);
+    ctx.fill();
+
+    // Striscia decorativa azzurra sulla vela
+    ctx.fillStyle = "#0984e3";
+    ctx.fillRect(x + w * 0.28, y + h * 0.42, w * 0.44, 6);
+
+    // Punta lanciarazzi dorata in cima all'albero
+    ctx.fillStyle = "#FFD700";
+    ctx.beginPath();
+    ctx.arc(x + w * 0.5, y + 4, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+// Disegna ogni bersaglio con testo avvolto su più righe se necessario
+function drawInvaderCard(inv, x, y) {
+    ctx.save();
+    // Ombra
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 4;
+
+    // Sfondo arrotondato
+    ctx.fillStyle = inv.theme.bg;
+    roundRect(ctx, x, y, inv.width, inv.height, 16);
+    ctx.fill();
+
+    // Bordo dorato
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = inv.theme.border;
+    ctx.stroke();
+
+    // Testo della risposta
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 15px 'Fredoka', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    wrapText(ctx, inv.text, x + inv.width / 2, y + inv.height / 2, inv.width - 18, 19);
+    ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    const lines = [];
+
+    for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && n > 0) {
+            lines.push(line.trim());
+            line = words[n] + ' ';
+        } else {
+            line = testLine;
+        }
+    }
+    lines.push(line.trim());
+
+    const startY = y - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((l, index) => {
+        ctx.fillText(l, x, startY + index * lineHeight);
+    });
+}
+
+// Loop di animazione principale
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * GESTIONE EVENTI TASTIERA, TOUCH E PULSANTI
+ */
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') gameState.keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') gameState.keys.right = true;
+    if (e.key === ' ' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        shootBullet();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') gameState.keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') gameState.keys.right = false;
+});
+
+// Controlli Touch e Mouse sui pulsanti esterni
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
+const btnShoot = document.getElementById('btn-shoot');
+
+const bindHoldButton = (btn, dir) => {
+    btn.addEventListener('mousedown', () => gameState.keys[dir] = true);
+    btn.addEventListener('mouseup', () => gameState.keys[dir] = false);
+    btn.addEventListener('mouseleave', () => gameState.keys[dir] = false);
+    btn.addEventListener('touchstart', (e) => { e.preventDefault(); gameState.keys[dir] = true; }, { passive: false });
+    btn.addEventListener('touchend', (e) => { e.preventDefault(); gameState.keys[dir] = false; });
+};
+
+bindHoldButton(btnLeft, 'left');
+bindHoldButton(btnRight, 'right');
+
+btnShoot.addEventListener('click', shootBullet);
+btnShoot.addEventListener('touchstart', (e) => { e.preventDefault(); shootBullet(); }, { passive: false });
+
+// Avvio partita
+async function startNewGame() {
+    await audio.init();
+    audio.startMusic();
+
+    gameState.levelIndex = 0;
+    gameState.questionIndex = 0;
+    gameState.lives = 5;
+    gameState.score = 0;
+
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('end-screen').classList.add('hidden');
+    document.getElementById('level-screen').classList.add('hidden');
+
+    resizeCanvas();
+    loadQuestion();
+}
+
+document.getElementById('btn-play').addEventListener('click', startNewGame);
+document.getElementById('btn-restart').addEventListener('click', startNewGame);
+
+document.getElementById('btn-next-level').addEventListener('click', () => {
+    gameState.questionIndex = 0;
+    document.getElementById('level-screen').classList.add('hidden');
+    loadQuestion();
+});
+
+document.getElementById('btn-toggle-music').addEventListener('click', async () => {
+    await audio.init();
+    const isOn = audio.toggleMute();
+    document.getElementById('btn-toggle-music').textContent = isOn ? "🎵 Musica: ON" : "🔇 Musica: OFF";
+});
+
+// Inizializzazione al caricamento della finestra
+window.onload = function () {
+    resizeCanvas();
+    initClouds();
+    gameLoop();
+};
+</script>
+</body>
+</html>
